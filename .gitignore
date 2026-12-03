@@ -2,6 +2,7 @@
 __pycache__/
 *.py[codz]
 *$py.class
+*.py[cod]
 
 # C extensions
 *.so
@@ -159,6 +160,8 @@ ENV/
 env.bak/
 venv.bak/
 
+
+.idea
 # Conda environments
 conda-meta/
 

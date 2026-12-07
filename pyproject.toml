@@ -14,3 +14,11 @@ dependencies = [
 dev = [
     "pytest-cov>=7.1.0",
 ]
+[tool.coverage.run]
+omit = [
+    "*/tests/*",
+    "*/migrations/*",
+]
+
+[tool.coverage.report]
+show_missing = true

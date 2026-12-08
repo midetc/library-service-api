@@ -1,4 +1,3 @@
-
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -26,9 +25,10 @@ class BookModelViewSetTest(TestCase):
 
     @classmethod
     def setUpTestData(cls) -> None:
-        cls.admin = User.objects.create_superuser(
+        cls.admin = User.objects.create_user(
             email="admin@admin.com",
             password="admin",
+            is_staff=True,
         )
 
         cls.user = User.objects.create_user(
@@ -55,11 +55,11 @@ class BookModelViewSetTest(TestCase):
     def test_list_books(self):
         response = self.client.get(BOOK_LIST_URL)
         books = BookSerializer(
-            [self.book1, self.book2], many=True
+            [self.book1, self.book2], many=True,
         ).data
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data, books)
+        self.assertCountEqual(response.data, books)
 
     def test_retrieve_book(self):
         response = self.client.get(detail_url(self.book1.id))
@@ -122,7 +122,7 @@ class BookModelViewSetTest(TestCase):
             detail_url(self.book1.id), {
                 "title": "Fully Updated Book",
                 "author": "Updated Author",
-                "cover": "HARD",
+                "cover": "SOFT",
                 "inventory": 90,
                 "daily_fee": "6.00",
             },
@@ -137,7 +137,7 @@ class BookModelViewSetTest(TestCase):
         self.assertEqual(self.book1.inventory, 90)
         self.assertEqual(self.book1.author, "Updated Author")
         self.assertEqual(self.book1.daily_fee, Decimal("6.00"))
-        self.assertEqual(self.book1.cover, "HARD")
+        self.assertEqual(self.book1.cover, "SOFT")
 
     def test_admin_can_delete_book(self):
         self.client.force_authenticate(user=self.admin)
@@ -182,6 +182,9 @@ class BookModelViewSetTest(TestCase):
             response.status_code,
             status.HTTP_401_UNAUTHORIZED,
         )
+        self.book1.refresh_from_db()
+        self.assertEqual(self.book1.title, "Harry Potter")
+        self.assertEqual(Book.objects.count(), 2)
 
     def test_anonymous_cannot_delete_book(self):
         response = self.client.delete(
@@ -192,6 +195,8 @@ class BookModelViewSetTest(TestCase):
             response.status_code,
             status.HTTP_401_UNAUTHORIZED,
         )
+        self.assertEqual(Book.objects.count(), 2)
+        self.assertTrue(Book.objects.filter(id=self.book1.id).exists())
 
     def test_regular_user_cannot_create_book(self):
         self.client.force_authenticate(user=self.user)
@@ -210,6 +215,7 @@ class BookModelViewSetTest(TestCase):
             response.status_code,
             status.HTTP_403_FORBIDDEN,
         )
+        self.assertEqual(Book.objects.count(), 2)
 
     def test_regular_user_cannot_partial_update_book(self):
         self.client.force_authenticate(user=self.user)
@@ -225,12 +231,20 @@ class BookModelViewSetTest(TestCase):
             status.HTTP_403_FORBIDDEN,
         )
 
+        self.book1.refresh_from_db()
+        self.assertEqual(self.book1.title, "Harry Potter")
+
+
     def test_regular_user_cannot_update_book(self):
         self.client.force_authenticate(user=self.user)
 
         response = self.client.put(
             detail_url(self.book1.id), {
                 "title": "Updated Book",
+                "author": "Updated Author",
+                "cover": "SOFT",
+                "inventory": 10,
+                "daily_fee": "5.00",
             },
         )
 
@@ -238,6 +252,8 @@ class BookModelViewSetTest(TestCase):
             response.status_code,
             status.HTTP_403_FORBIDDEN,
         )
+        self.book1.refresh_from_db()
+        self.assertEqual(self.book1.title, "Harry Potter")
 
     def test_regular_user_cannot_delete_book(self):
         self.client.force_authenticate(user=self.user)
@@ -250,6 +266,8 @@ class BookModelViewSetTest(TestCase):
             response.status_code,
             status.HTTP_403_FORBIDDEN,
         )
+        self.assertEqual(Book.objects.count(), 2)
+        self.assertTrue(Book.objects.filter(id=self.book1.id).exists())
 
     def test_create_book_with_negative_inventory(self):
         self.client.force_authenticate(user=self.admin)
@@ -271,38 +289,43 @@ class BookModelViewSetTest(TestCase):
         self.assertIn("inventory", response.data)
         self.assertEqual(Book.objects.count(), 2)
 
-    def test_create_book_with_invalid_day_fee(self):
+    def test_create_book_with_invalid_daily_fee(self):
         self.client.force_authenticate(user=self.admin)
 
-        response1 = self.client.post(
+        for invalid_fee in ["0.00", "-0.01"]:
+            with self.subTest(daily_fee=invalid_fee):
+                response = self.client.post(
+                    BOOK_LIST_URL,
+                    {
+                        "title": "New Book",
+                        "author": "New Author",
+                        "cover": "HARD",
+                        "inventory": 10,
+                        "daily_fee": invalid_fee,
+                    },
+                )
+
+                self.assertEqual(
+                    response.status_code,
+                    status.HTTP_400_BAD_REQUEST,
+                )
+                self.assertIn("daily_fee", response.data)
+                self.assertEqual(Book.objects.count(), 2)
+
+    def test_create_book_with_invalid_cover(self):
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.post(
             BOOK_LIST_URL, {
                 "title": "New Book",
                 "author": "New Author",
-                "cover": "HARD",
+                "cover": "FAKE",
                 "inventory": 10,
-                "daily_fee": "0.00",
+                "daily_fee": "10.00",
             },
         )
-
-        response2 = self.client.post(
-            BOOK_LIST_URL, {
-                "title": "New Book",
-                "author": "New Author",
-                "cover": "HARD",
-                "inventory": 10,
-                "daily_fee": "-0.01",
-            },
-        )
-
         self.assertEqual(
-            response1.status_code,
+            response.status_code,
             status.HTTP_400_BAD_REQUEST,
         )
-        self.assertEqual(
-            response2.status_code,
-            status.HTTP_400_BAD_REQUEST,
-        )
-
-        self.assertIn("daily_fee", response1.data)
-        self.assertIn("daily_fee", response2.data)
+        self.assertIn("cover", response.data)
         self.assertEqual(Book.objects.count(), 2)

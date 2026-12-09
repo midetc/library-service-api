@@ -1,10 +1,5 @@
-from rest_framework.routers import DefaultRouter
-
-from books.views import BookViewSet
+from borrowings.views import BorrowingListRetrieveView
 
 app_name = "borrowings"
 
-router = DefaultRouter()
-router.register("", BookViewSet, basename="book")
-
-urlpatterns = router.urls
+urlpatterns = ["", BorrowingListRetrieveView.as_view(), "borrowings"]

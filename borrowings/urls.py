@@ -1,5 +1,9 @@
-from borrowings.views import BorrowingListRetrieveView
+from rest_framework.routers import DefaultRouter
 
-app_name = "borrowings"
+from borrowings.views import BorrowingViewSet
 
-urlpatterns = ["", BorrowingListRetrieveView.as_view(), "borrowings"]
+app_name = "books"
+
+router = DefaultRouter()
+router.register("", BorrowingViewSet, basename="borrowing")
+urlpatterns = router.urls

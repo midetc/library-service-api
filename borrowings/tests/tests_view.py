@@ -110,6 +110,14 @@ class BorrowingViewSetTest(TestCase):
     def setUp(self):
         self.client = APIClient()
 
+    def test_borrowing_list_has_no_n_plus_one(self):
+        self.client.force_authenticate(user=self.admin)
+        with self.assertNumQueries(1):
+            response = self.client.get(BORROWING_LIST_URL)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 6)
+
     def test_anonymous_cannot_get_borrowing_list(self):
         response = self.client.get(BORROWING_LIST_URL)
 

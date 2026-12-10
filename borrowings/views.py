@@ -1,9 +1,10 @@
 from django.db.models import QuerySet
 from drf_spectacular.utils import extend_schema_view, extend_schema, OpenApiResponse
-from rest_framework import viewsets
+from rest_framework import viewsets, mixins, status
+from rest_framework.response import Response
 
 from borrowings.models import Borrowing
-from borrowings.serializers import BorrowingSerializer
+from borrowings.serializers import BorrowingSerializer, BorrowingCreateSerializer
 
 
 @extend_schema_view(
@@ -41,9 +42,9 @@ from borrowings.serializers import BorrowingSerializer
     ),
 )
 class BorrowingViewSet(
+    mixins.CreateModelMixin,
     viewsets.ReadOnlyModelViewSet,
 ):
-    serializer_class = BorrowingSerializer
     queryset = Borrowing.objects.select_related("book")
 
     def get_queryset(self) -> QuerySet:
@@ -53,3 +54,27 @@ class BorrowingViewSet(
             queryset = queryset.filter(user=self.request.user)
 
         return queryset
+
+    def get_serializer_class(self):
+        if self.action == "create":
+            return BorrowingCreateSerializer
+
+        return BorrowingSerializer
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        self.perform_create(serializer)
+        serializer.instance.book.refresh_from_db()
+        response_serializer = BorrowingSerializer(
+            serializer.instance,
+            context=self.get_serializer_context(), )
+        headers = self.get_success_headers(serializer.data)
+        return Response(
+            response_serializer.data,
+            status=status.HTTP_201_CREATED,
+            headers=headers,
+        )

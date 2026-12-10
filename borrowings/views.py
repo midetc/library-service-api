@@ -1,5 +1,9 @@
 from django.db.models import QuerySet
-from drf_spectacular.utils import extend_schema_view, extend_schema, OpenApiResponse
+from drf_spectacular.utils import (
+    extend_schema,
+    extend_schema_view,
+    OpenApiResponse, OpenApiExample,
+)
 from rest_framework import viewsets, mixins, status
 from rest_framework.response import Response
 
@@ -8,35 +12,55 @@ from borrowings.serializers import BorrowingSerializer, BorrowingCreateSerialize
 
 
 @extend_schema_view(
-    list=extend_schema(
-        summary="List borrowings",
+    create=extend_schema(
+        summary="Create a borrowing",
         description=(
-                "Retrieve borrowing records. "
-                "Regular users can access only their own borrowings. "
-                "Admin users can access all borrowing records."
+                "Create a borrowing for the authenticated user. "
+                "The book must be available in stock. "
+                "The expected return date cannot be in the past. "
+                "Upon successful creation, the book inventory "
+                "is decreased by one."
         ),
+        request=BorrowingCreateSerializer,
         responses={
-            200: BorrowingSerializer(many=True),
-            401: OpenApiResponse(
-                description="Authentication required.",
+            201: BorrowingSerializer,
+            400: OpenApiResponse(
+                description=(
+                        "Invalid book ID, unavailable book, "
+                        "or invalid expected return date."
+                ),
+                examples=[
+                    OpenApiExample(
+                        "Book is out of stock",
+                        value={
+                            "book": [
+                                "Book is out of stock.",
+                            ],
+                        },
+                        response_only=True,
+                    ),
+                    OpenApiExample(
+                        "Invalid return date",
+                        value={
+                            "expected_return_date": [
+                                "Expected return date cannot be in the past.",
+                            ],
+                        },
+                        response_only=True,
+                    ),
+                    OpenApiExample(
+                        "Book does not exist",
+                        value={
+                            "book": [
+                                'Invalid pk "999" - object does not exist.',
+                            ],
+                        },
+                        response_only=True,
+                    ),
+                ],
             ),
-        },
-    ),
-    retrieve=extend_schema(
-        summary="Retrieve a borrowing",
-        description=(
-                "Retrieve a specific borrowing by ID, "
-                "including detailed book information. "
-                "Regular users can access only their own borrowings. "
-                "Admin users can access any borrowing."
-        ),
-        responses={
-            200: BorrowingSerializer,
             401: OpenApiResponse(
-                description="Authentication required.",
-            ),
-            404: OpenApiResponse(
-                description="Borrowing not found.",
+                description="Authentication credentials were not provided."
             ),
         },
     ),

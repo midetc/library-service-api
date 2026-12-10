@@ -53,6 +53,18 @@ class BorrowingSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+@extend_schema_serializer(
+    examples=[
+        OpenApiExample(
+            "Create borrowing",
+            value={
+                "book": 1,
+                "expected_return_date": "2027-01-15",
+            },
+            request_only=True,
+        ),
+    ],
+)
 class BorrowingCreateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Borrowing

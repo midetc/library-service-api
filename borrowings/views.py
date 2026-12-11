@@ -1,5 +1,5 @@
 from django.db import transaction
-from django.db.models import QuerySet, F
+from django.db.models import QuerySet, F, ProtectedError
 from django.utils import timezone
 from drf_spectacular.utils import (
     extend_schema,
@@ -123,6 +123,14 @@ class BorrowingViewSet(
             return BorrowingCreateSerializer
 
         return BorrowingSerializer
+
+    def perform_destroy(self, instance):
+        try:
+            instance.delete()
+        except ProtectedError:
+            raise ValidationError({
+                "detail": "Cannot delete a book with existing borrowings."
+            })
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)

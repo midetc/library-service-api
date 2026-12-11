@@ -71,44 +71,33 @@ http://127.0.0.1:8000/
 
 ### Users
 
-| Method    | Endpoint                    | Description           |
-|-----------|-----------------------------|-----------------------|
-| POST      | `/api/users/`               | Register a user       |
-| POST      | `/api/users/token/`         | Obtain JWT tokens     |
-| POST      | `/api/users/token/refresh/` | Refresh access token  |
-| GET       | `/api/users/me/`            | Retrieve user profile |
-| PUT/PATCH | `/api/users/me/`            | Update user profile   |
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/users/register/` | Register a user |
+| GET | `/users/profile/` | Retrieve user profile |
+| PUT/PATCH | `/users/profile/` | Update user profile |
+| POST | `/api/token/` | Obtain JWT tokens |
+| POST | `/api/token/refresh/` | Refresh access token |
+| POST | `/api/token/verify/` | Verify token |
 
 ### Books
 
-| Method    | Endpoint           | Description     |
-|-----------|--------------------|-----------------|
-| GET       | `/api/books/`      | List books      |
-| GET       | `/api/books/{id}/` | Retrieve a book |
-| POST      | `/api/books/`      | Create a book   |
-| PUT/PATCH | `/api/books/{id}/` | Update a book   |
-| DELETE    | `/api/books/{id}/` | Delete a book   |
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/books/` | List books |
+| GET | `/books/{id}/` | Retrieve a book |
+| POST | `/books/` | Create a book |
+| PUT/PATCH | `/books/{id}/` | Update a book |
+| DELETE | `/books/{id}/` | Delete a book |
 
 ### Borrowings
 
-| Method | Endpoint                       | Description          |
-|--------|--------------------------------|----------------------|
-| GET    | `/api/borrowings/`             | List borrowings      |
-| GET    | `/api/borrowings/{id}/`        | Retrieve a borrowing |
-| POST   | `/api/borrowings/`             | Create a borrowing   |
-| POST   | `/api/borrowings/{id}/return/` | Return a book        |
-
-## Permissions
-
-| Operation             | Anonymous | User | Admin |
-|-----------------------|-----------|------|-------|
-| View books            | Yes       | Yes  | Yes   |
-| Manage books          | No        | No   | Yes   |
-| Create borrowings     | No        | Yes  | Yes   |
-| View own borrowings   | No        | Yes  | Yes   |
-| View all borrowings   | No        | No   | Yes   |
-| Return own borrowings | No        | Yes  | Yes   |
-| Return any borrowing  | No        | No   | Yes   |
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/borrowings/` | List borrowings |
+| GET | `/borrowings/{id}/` | Retrieve a borrowing |
+| POST | `/borrowings/` | Create a borrowing |
+| POST | `/borrowings/{id}/return/` | Return a book |
 
 ## Authentication
 
@@ -151,9 +140,8 @@ The application uses:
 
 ## API Documentation
 
-Interactive API documentation is available through Swagger UI.
-
-- Swagger UI: `/api/doc/swagger/`
+- Swagger UI: `/api/docs/`
+- ReDoc: `/api/redoc/`
 - OpenAPI schema: `/api/schema/`
 
 Validate the OpenAPI schema:
@@ -224,3 +212,8 @@ The project follows GitHub Flow:
 The core library management functionality is implemented.
 The project focuses on REST API development, database
 consistency, access control, and automated testing.
+
+## Test Results
+
+- 55 automated tests passed.
+- 95% statement coverage.

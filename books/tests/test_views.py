@@ -55,7 +55,8 @@ class BookModelViewSetTest(TestCase):
     def test_list_books(self):
         response = self.client.get(BOOK_LIST_URL)
         books = BookSerializer(
-            [self.book1, self.book2], many=True,
+            [self.book1, self.book2],
+            many=True,
         ).data
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -80,7 +81,8 @@ class BookModelViewSetTest(TestCase):
         self.client.force_authenticate(user=self.admin)
 
         response = self.client.post(
-            BOOK_LIST_URL, {
+            BOOK_LIST_URL,
+            {
                 "title": "New Book",
                 "author": "New Author",
                 "cover": "HARD",
@@ -101,7 +103,8 @@ class BookModelViewSetTest(TestCase):
         self.client.force_authenticate(user=self.admin)
 
         response = self.client.patch(
-            detail_url(self.book1.id), {
+            detail_url(self.book1.id),
+            {
                 "title": "Updated Book",
             },
         )
@@ -119,7 +122,8 @@ class BookModelViewSetTest(TestCase):
         self.client.force_authenticate(user=self.admin)
 
         response = self.client.put(
-            detail_url(self.book1.id), {
+            detail_url(self.book1.id),
+            {
                 "title": "Fully Updated Book",
                 "author": "Updated Author",
                 "cover": "SOFT",
@@ -157,7 +161,8 @@ class BookModelViewSetTest(TestCase):
 
     def test_anonymous_cannot_create_book(self):
         response = self.client.post(
-            BOOK_LIST_URL, {
+            BOOK_LIST_URL,
+            {
                 "title": "New Book",
                 "author": "New Author",
                 "cover": "HARD",
@@ -173,7 +178,8 @@ class BookModelViewSetTest(TestCase):
 
     def test_anonymous_cannot_update_book(self):
         response = self.client.patch(
-            detail_url(self.book1.id), {
+            detail_url(self.book1.id),
+            {
                 "title": "Updated Book",
             },
         )
@@ -202,7 +208,8 @@ class BookModelViewSetTest(TestCase):
         self.client.force_authenticate(user=self.user)
 
         response = self.client.post(
-            BOOK_LIST_URL, {
+            BOOK_LIST_URL,
+            {
                 "title": "New Book",
                 "author": "New Author",
                 "cover": "HARD",
@@ -221,7 +228,8 @@ class BookModelViewSetTest(TestCase):
         self.client.force_authenticate(user=self.user)
 
         response = self.client.patch(
-            detail_url(self.book1.id), {
+            detail_url(self.book1.id),
+            {
                 "title": "Updated Book",
             },
         )
@@ -234,12 +242,12 @@ class BookModelViewSetTest(TestCase):
         self.book1.refresh_from_db()
         self.assertEqual(self.book1.title, "Harry Potter")
 
-
     def test_regular_user_cannot_update_book(self):
         self.client.force_authenticate(user=self.user)
 
         response = self.client.put(
-            detail_url(self.book1.id), {
+            detail_url(self.book1.id),
+            {
                 "title": "Updated Book",
                 "author": "Updated Author",
                 "cover": "SOFT",
@@ -273,7 +281,8 @@ class BookModelViewSetTest(TestCase):
         self.client.force_authenticate(user=self.admin)
 
         response = self.client.post(
-            BOOK_LIST_URL, {
+            BOOK_LIST_URL,
+            {
                 "title": "New Book",
                 "author": "New Author",
                 "cover": "HARD",
@@ -315,7 +324,8 @@ class BookModelViewSetTest(TestCase):
     def test_create_book_with_invalid_cover(self):
         self.client.force_authenticate(user=self.admin)
         response = self.client.post(
-            BOOK_LIST_URL, {
+            BOOK_LIST_URL,
+            {
                 "title": "New Book",
                 "author": "New Author",
                 "cover": "FAKE",

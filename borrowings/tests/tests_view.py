@@ -24,6 +24,13 @@ def detail_url(borrowing_id):
     )
 
 
+def return_url(borrowing_id):
+    return reverse(
+        "borrowings:borrowing-return-borrowing",
+        args=[borrowing_id],
+    )
+
+
 def create_borrowing(
     user,
     book,
@@ -460,12 +467,14 @@ class BorrowingCreateTest(TestCase):
         initial_inventory = book.inventory
         initial_borrowing_count = Borrowing.objects.count()
         with patch.object(
-                Borrowing.objects, "create",
+                Borrowing.objects,
+                "create",
                 side_effect=RuntimeError("Something went wrong"),
         ):
             with self.assertRaises(RuntimeError):
                 self.client.post(
-                    BORROWING_LIST_URL, {
+                    BORROWING_LIST_URL,
+                    {
                         "book": self.books[0].id,
                         "expected_return_date": timezone.localdate(),
                     },
@@ -474,3 +483,222 @@ class BorrowingCreateTest(TestCase):
 
         book.refresh_from_db()
         self.assertEqual(book.inventory, initial_inventory)
+
+
+class BorrowingReturnTest(TestCase):
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.user1 = User.objects.create_user(
+            email="user1@gmail.com",
+            password="strong_password_123",
+        )
+        cls.user2 = User.objects.create_user(
+            email="user2@gmail.com",
+            password="strong_password_123",
+        )
+        cls.admin = User.objects.create_user(
+            email="admin@gmail.com",
+            password="strong_password_123",
+            is_staff=True,
+        )
+
+        cls.book = Book.objects.create(
+            title="Harry Potter",
+            author="J. K. Rowling",
+            cover="HARD",
+            inventory=8,
+            daily_fee="5.00",
+        )
+
+        today = timezone.localdate()
+
+        cls.borrowing1 = create_borrowing(
+            user=cls.user1,
+            book=cls.book,
+            borrow_date=today - timedelta(days=3),
+            expected_return_date=today + timedelta(days=4),
+        )
+
+        cls.borrowing2 = create_borrowing(
+            user=cls.user2,
+            book=cls.book,
+            borrow_date=today - timedelta(days=7),
+            expected_return_date=today - timedelta(days=2),
+        )
+
+    def setUp(self):
+        self.client = APIClient()
+        self.client.force_authenticate(user=self.user1)
+
+    def test_user_cannot_return_another_user_borrowing(self):
+        initial_inventory = self.book.inventory
+
+        response = self.client.post(
+            return_url(self.borrowing2.id),
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+
+        self.borrowing2.refresh_from_db()
+        self.book.refresh_from_db()
+
+        self.assertIsNone(self.borrowing2.actual_return_date)
+        self.assertEqual(self.book.inventory, initial_inventory)
+
+    def test_admin_can_return_any_borrowing(self):
+        self.client.force_authenticate(user=self.admin)
+
+        initial_inventory = self.book.inventory
+
+        response = self.client.post(
+            return_url(self.borrowing2.id),
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_200_OK,
+        )
+
+        self.borrowing2.refresh_from_db()
+        self.book.refresh_from_db()
+
+        self.assertEqual(
+            self.borrowing2.actual_return_date,
+            timezone.localdate(),
+        )
+        self.assertEqual(
+            self.book.inventory,
+            initial_inventory + 1,
+        )
+
+    def test_anonymous_cannot_return_borrowing(self):
+        self.client.logout()
+
+        initial_inventory = self.book.inventory
+
+        response = self.client.post(
+            return_url(self.borrowing1.id),
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_401_UNAUTHORIZED,
+        )
+
+        self.borrowing1.refresh_from_db()
+        self.book.refresh_from_db()
+
+        self.assertIsNone(self.borrowing1.actual_return_date)
+        self.assertEqual(self.book.inventory, initial_inventory)
+
+    def test_user_cannot_return_nonexistent_borrowing(self):
+        initial_inventory = self.book.inventory
+        initial_count = Borrowing.objects.count()
+
+        response = self.client.post(return_url(999))
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+
+        self.book.refresh_from_db()
+
+        self.assertEqual(self.book.inventory, initial_inventory)
+        self.assertEqual(Borrowing.objects.count(), initial_count)
+
+    def test_user_can_return_own_borrowing(self):
+        initial_inventory = self.book.inventory
+        initial_count = Borrowing.objects.count()
+        response = self.client.post(return_url(self.borrowing1.id))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        self.borrowing1.refresh_from_db()
+        self.book.refresh_from_db()
+
+        self.assertEqual(self.borrowing1.actual_return_date, timezone.localdate())
+        self.assertEqual(self.book.inventory, initial_inventory + 1)
+        self.assertEqual(Borrowing.objects.count(), initial_count)
+        self.assertEqual(response.data["id"], self.borrowing1.id)
+
+        self.assertEqual(
+            response.data["actual_return_date"],
+            self.borrowing1.actual_return_date.isoformat(),
+        )
+
+        self.assertEqual(
+            response.data["book"]["inventory"],
+            self.book.inventory,
+        )
+        self.borrowing2.refresh_from_db()
+        self.assertIsNone(self.borrowing2.actual_return_date)
+
+    def test_user_cannot_return_borrowing_twice(self):
+        initial_inventory = self.book.inventory
+        initial_count = Borrowing.objects.count()
+
+        url = return_url(self.borrowing1.id)
+
+        first_response = self.client.post(url)
+        self.assertEqual(first_response.status_code, status.HTTP_200_OK)
+
+        self.borrowing1.refresh_from_db()
+        self.book.refresh_from_db()
+
+        first_return_date = self.borrowing1.actual_return_date
+
+        self.assertEqual(first_return_date, timezone.localdate())
+        self.assertEqual(self.book.inventory, initial_inventory + 1)
+
+        second_response = self.client.post(url)
+
+        self.assertEqual(
+            second_response.status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
+        self.assertEqual(
+            second_response.data["detail"],
+            "Borrowing already returned.",
+        )
+
+        self.borrowing1.refresh_from_db()
+        self.book.refresh_from_db()
+
+        self.assertEqual(self.book.inventory, initial_inventory + 1)
+        self.assertEqual(
+            self.borrowing1.actual_return_date,
+            first_return_date,
+        )
+        self.assertEqual(Borrowing.objects.count(), initial_count)
+
+    def test_return_rollback_on_inventory_update_failure(self):
+        initial_inventory = self.book.inventory
+        initial_count = Borrowing.objects.count()
+
+        with patch.object(Book.objects, "filter") as mocked_filter:
+            mocked_filter.return_value.update.side_effect = RuntimeError(
+                "Inventory update failed",
+            )
+
+            with self.assertRaisesRegex(
+                    RuntimeError,
+                    "Inventory update failed",
+            ):
+                self.client.post(return_url(self.borrowing1.id))
+
+            mocked_filter.assert_called_once_with(
+                pk=self.book.id,
+            )
+            mocked_filter.return_value.update.assert_called_once()
+
+        self.borrowing1.refresh_from_db()
+        self.book.refresh_from_db()
+
+        self.assertIsNone(self.borrowing1.actual_return_date)
+        self.assertEqual(self.book.inventory, initial_inventory)
+        self.assertEqual(Borrowing.objects.count(), initial_count)

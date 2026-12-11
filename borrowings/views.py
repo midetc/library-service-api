@@ -69,6 +69,42 @@ from borrowings.serializers import BorrowingSerializer, BorrowingCreateSerialize
             ),
         },
     ),
+    return_borrowing=extend_schema(
+        summary="Return a borrowing",
+        description=(
+                "Return a previously borrowed book. "
+                "Regular users can return only their own borrowings, "
+                "while administrators can return any borrowing. "
+                "Upon successful return, the actual return date is set "
+                "to the current date and the book inventory is increased by one. "
+                "A borrowing cannot be returned twice."
+        ),
+        request=None,
+        responses={
+            200: BorrowingSerializer,
+            400: OpenApiResponse(
+                description="The borrowing has already been returned.",
+                examples=[
+                    OpenApiExample(
+                        "Borrowing already returned",
+                        value={
+                            "detail": "Borrowing already returned.",
+                        },
+                        response_only=True,
+                    ),
+                ],
+            ),
+            401: OpenApiResponse(
+                description="Authentication required.",
+            ),
+            404: OpenApiResponse(
+                description=(
+                        "Borrowing does not exist or belongs "
+                        "to another user."
+                ),
+            ),
+        },
+    ),
 )
 class BorrowingViewSet(
     mixins.CreateModelMixin,

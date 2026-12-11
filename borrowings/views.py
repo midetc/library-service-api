@@ -1,12 +1,17 @@
-from django.db.models import QuerySet
+from django.db import transaction
+from django.db.models import QuerySet, F
+from django.utils import timezone
 from drf_spectacular.utils import (
     extend_schema,
     extend_schema_view,
     OpenApiResponse, OpenApiExample,
 )
 from rest_framework import viewsets, mixins, status
+from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
+from books.models import Book
 from borrowings.models import Borrowing
 from borrowings.serializers import BorrowingSerializer, BorrowingCreateSerializer
 
@@ -60,7 +65,7 @@ from borrowings.serializers import BorrowingSerializer, BorrowingCreateSerialize
                 ],
             ),
             401: OpenApiResponse(
-                description="Authentication credentials were not provided."
+                description="Authentication credentials were not provided.",
             ),
         },
     ),
@@ -102,3 +107,31 @@ class BorrowingViewSet(
             status=status.HTTP_201_CREATED,
             headers=headers,
         )
+
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path="return",
+    )
+    def return_borrowing(self, request, pk=None):
+        borrowing = self.get_object()
+
+        with transaction.atomic():
+
+            updated = Borrowing.objects.filter(
+                pk=borrowing.pk,
+                actual_return_date__isnull=True,
+            ).update(
+                actual_return_date=timezone.localdate(),
+            )
+            if updated == 0:
+                raise ValidationError({"detail": "Borrowing already returned."})
+            Book.objects.filter(
+                pk=borrowing.book_id,
+            ).update(
+                inventory=F("inventory") + 1,
+            )
+            borrowing.refresh_from_db()
+
+            response_data = self.get_serializer(borrowing).data
+        return Response(response_data, status=status.HTTP_200_OK)

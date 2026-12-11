@@ -4,7 +4,8 @@ from django.utils import timezone
 from drf_spectacular.utils import (
     extend_schema,
     extend_schema_view,
-    OpenApiResponse, OpenApiExample,
+    OpenApiResponse,
+    OpenApiExample,
 )
 from rest_framework import viewsets, mixins, status
 from rest_framework.decorators import action
@@ -98,10 +99,7 @@ from borrowings.serializers import BorrowingSerializer, BorrowingCreateSerialize
                 description="Authentication required.",
             ),
             404: OpenApiResponse(
-                description=(
-                        "Borrowing does not exist or belongs "
-                        "to another user."
-                ),
+                description=("Borrowing does not exist or belongs " "to another user."),
             ),
         },
     ),
@@ -136,7 +134,8 @@ class BorrowingViewSet(
         serializer.instance.book.refresh_from_db()
         response_serializer = BorrowingSerializer(
             serializer.instance,
-            context=self.get_serializer_context(), )
+            context=self.get_serializer_context(),
+        )
         headers = self.get_success_headers(serializer.data)
         return Response(
             response_serializer.data,

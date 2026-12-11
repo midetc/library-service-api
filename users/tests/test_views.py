@@ -11,7 +11,8 @@ class RegistrationViewTest(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.user = User.objects.create_user(
-            email="name1@gmail.com", password="strong_password_123",
+            email="name1@gmail.com",
+            password="strong_password_123",
         )
         cls.registration_url = reverse("users:register")
 
@@ -32,7 +33,10 @@ class RegistrationViewTest(TestCase):
     def test_registration_with_incorrect_email(self):
         response = self.client.post(
             self.registration_url,
-            data={"email": "q", "password": "strong_password_123", },
+            data={
+                "email": "q",
+                "password": "strong_password_123",
+            },
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("email", response.json())
@@ -43,7 +47,10 @@ class RegistrationViewTest(TestCase):
     def test_registration_with_incorrect_password(self):
         response = self.client.post(
             self.registration_url,
-            data={"email": "name3@gmail.com", "password": "123", },
+            data={
+                "email": "name3@gmail.com",
+                "password": "123",
+            },
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("password", response.json())
@@ -51,7 +58,10 @@ class RegistrationViewTest(TestCase):
     def test_registration_with_existing_email(self):
         response = self.client.post(
             self.registration_url,
-            data={"email": "name1@gmail.com", "password": "strong_password_123", },
+            data={
+                "email": "name1@gmail.com",
+                "password": "strong_password_123",
+            },
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("email", response.json())

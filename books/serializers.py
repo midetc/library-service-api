@@ -1,8 +1,3 @@
-from rest_framework import serializers
-
-from books.models import Book
-
-
 from drf_spectacular.utils import (
     OpenApiExample,
     extend_schema_serializer,

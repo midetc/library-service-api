@@ -467,12 +467,14 @@ class BorrowingCreateTest(TestCase):
         initial_inventory = book.inventory
         initial_borrowing_count = Borrowing.objects.count()
         with patch.object(
-                Borrowing.objects, "create",
+                Borrowing.objects,
+                "create",
                 side_effect=RuntimeError("Something went wrong"),
         ):
             with self.assertRaises(RuntimeError):
                 self.client.post(
-                    BORROWING_LIST_URL, {
+                    BORROWING_LIST_URL,
+                    {
                         "book": self.books[0].id,
                         "expected_return_date": timezone.localdate(),
                     },

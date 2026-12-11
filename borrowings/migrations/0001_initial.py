@@ -10,23 +10,61 @@ class Migration(migrations.Migration):
     initial = True
 
     dependencies = [
-        ('books', '0003_alter_book_daily_fee'),
+        ("books", "0003_alter_book_daily_fee"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
     operations = [
         migrations.CreateModel(
-            name='Borrowing',
+            name="Borrowing",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('borrow_date', models.DateField(auto_now_add=True)),
-                ('expected_return_date', models.DateField()),
-                ('actual_return_date', models.DateField(blank=True, null=True)),
-                ('book', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='borrowings', to='books.book')),
-                ('user', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='borrowings', to=settings.AUTH_USER_MODEL)),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                ("borrow_date", models.DateField(auto_now_add=True)),
+                ("expected_return_date", models.DateField()),
+                ("actual_return_date", models.DateField(blank=True, null=True)),
+                (
+                    "book",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="borrowings",
+                        to="books.book",
+                    ),
+                ),
+                (
+                    "user",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="borrowings",
+                        to=settings.AUTH_USER_MODEL,
+                    ),
+                ),
             ],
             options={
-                'constraints': [models.CheckConstraint(condition=models.Q(('expected_return_date__gte', models.F('borrow_date'))), name='borrowing_valid_expected_return_date'), models.CheckConstraint(condition=models.Q(('actual_return_date__isnull', True), ('actual_return_date__gte', models.F('borrow_date')), _connector='OR'), name='borrowing_valid_actual_return_date')],
+                "constraints": [
+                    models.CheckConstraint(
+                        condition=models.Q((
+                            "expected_return_date__gte",
+                            models.F("borrow_date"),
+                        )),
+                        name="borrowing_valid_expected_return_date",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            ("actual_return_date__isnull", True),
+                            ("actual_return_date__gte", models.F("borrow_date")),
+                            _connector="OR",
+                        ),
+                        name="borrowing_valid_actual_return_date",
+                    ),
+                ],
             },
         ),
     ]

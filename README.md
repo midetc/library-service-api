@@ -44,6 +44,8 @@ uv sync
 
 Create a `.env` file based on `.env.sample`
 and configure the environment variables.
+`DEBUG=True` is for local development: `runserver` then
+serves static files, including browsable API styles.
 
 Apply database migrations:
 
@@ -73,12 +75,11 @@ http://127.0.0.1:8000/
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| POST | `/users/register/` | Register a user |
-| GET | `/users/profile/` | Retrieve user profile |
-| PUT/PATCH | `/users/profile/` | Update user profile |
-| POST | `/api/token/` | Obtain JWT tokens |
-| POST | `/api/token/refresh/` | Refresh access token |
-| POST | `/api/token/verify/` | Verify token |
+| POST | `/users/` | Register a user |
+| GET | `/users/me/` | Retrieve the current user |
+| PUT/PATCH | `/users/me/` | Update the current user |
+| POST | `/users/token/` | Obtain JWT tokens |
+| POST | `/users/token/refresh/` | Refresh the access token |
 
 ### Books
 
@@ -99,15 +100,23 @@ http://127.0.0.1:8000/
 | POST | `/borrowings/` | Create a borrowing |
 | POST | `/borrowings/{id}/return/` | Return a book |
 
+List filters for `/borrowings/`:
+
+- `is_active=true` returns borrowings that have not been returned yet.
+- `is_active=false` returns borrowings that already have an actual return date.
+- `user_id` limits the list to one user. Only administrators can use this filter. Other users always see their own borrowings.
+
 ## Authentication
 
 The API uses JWT authentication.
 
-Include the access token in the Authorization header:
+Include the access token in the Authorize header:
 
 ```http
-Authorization: Bearer <access_token>
+Authorize: Bearer <access_token>
 ```
+
+In Swagger UI, the same header is an API key. Paste the value with the `Bearer` prefix.
 
 ## Business Logic
 
@@ -173,10 +182,10 @@ uv run coverage html
 
 The test suite covers:
 
-- User registration and authentication permissions.
+- User registration, token endpoints, and the Authorize JWT header.
 - Books CRUD operations.
 - Role-based access control.
-- Borrowing creation and validation.
+- Borrowing creation, validation, and list filters.
 - Inventory management.
 - Book returns and double return prevention.
 - Transaction rollback.
@@ -215,5 +224,5 @@ consistency, access control, and automated testing.
 
 ## Test Results
 
-- 55 automated tests passed.
-- 95% statement coverage.
+- 62 automated tests passed.
+- 96% statement coverage.

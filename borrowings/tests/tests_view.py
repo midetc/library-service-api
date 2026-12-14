@@ -186,6 +186,73 @@ class BorrowingViewSetTest(TestCase):
             status.HTTP_404_NOT_FOUND,
         )
 
+    def test_is_active_true_returns_borrowings_not_returned_yet(self):
+        self.client.force_authenticate(user=self.user1)
+
+        response = self.client.get(BORROWING_LIST_URL, {"is_active": "true"})
+
+        own = self.borrowings[self.user1.id]
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertCountEqual(
+            [item["id"] for item in response.data],
+            [own["overdue"].id, own["active"].id],
+        )
+
+    def test_is_active_false_returns_returned_borrowings(self):
+        self.client.force_authenticate(user=self.admin)
+
+        response = self.client.get(BORROWING_LIST_URL, {"is_active": "false"})
+
+        returned_ids = [
+            self.borrowings[user.id]["returned"].id for user in (self.user1, self.user2)
+        ]
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertCountEqual(
+            [item["id"] for item in response.data],
+            returned_ids,
+        )
+
+    def test_admin_can_filter_borrowings_by_user_id(self):
+        self.client.force_authenticate(user=self.admin)
+
+        response = self.client.get(
+            BORROWING_LIST_URL,
+            {"user_id": self.user2.id, "is_active": "true"},
+        )
+
+        own = self.borrowings[self.user2.id]
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertCountEqual(
+            [item["id"] for item in response.data],
+            [own["overdue"].id, own["active"].id],
+        )
+
+    def test_regular_user_cannot_filter_borrowings_by_another_user_id(self):
+        self.client.force_authenticate(user=self.user1)
+
+        response = self.client.get(
+            BORROWING_LIST_URL,
+            {"user_id": self.user2.id},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertCountEqual(
+            [item["id"] for item in response.data],
+            [borrowing.id for borrowing in self.borrowings[self.user1.id].values()],
+        )
+
+    def test_invalid_borrowing_filters_return_400(self):
+        self.client.force_authenticate(user=self.admin)
+
+        invalid_user = self.client.get(BORROWING_LIST_URL, {"user_id": "abc"})
+        self.assertEqual(invalid_user.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("user_id", invalid_user.data)
+
+        invalid_active = self.client.get(BORROWING_LIST_URL, {"is_active": "maybe"})
+        self.assertEqual(invalid_active.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("is_active", invalid_active.data)
+
     def test_admin_gets_all_borrowings(self):
         self.client.force_authenticate(user=self.admin)
 
@@ -467,9 +534,9 @@ class BorrowingCreateTest(TestCase):
         initial_inventory = book.inventory
         initial_borrowing_count = Borrowing.objects.count()
         with patch.object(
-                Borrowing.objects,
-                "create",
-                side_effect=RuntimeError("Something went wrong"),
+            Borrowing.objects,
+            "create",
+            side_effect=RuntimeError("Something went wrong"),
         ):
             with self.assertRaises(RuntimeError):
                 self.client.post(
@@ -686,8 +753,8 @@ class BorrowingReturnTest(TestCase):
             )
 
             with self.assertRaisesRegex(
-                    RuntimeError,
-                    "Inventory update failed",
+                RuntimeError,
+                "Inventory update failed",
             ):
                 self.client.post(return_url(self.borrowing1.id))
 

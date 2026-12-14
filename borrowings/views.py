@@ -1,9 +1,11 @@
 from django.db import transaction
-from django.db.models import QuerySet, F, ProtectedError
+from django.db.models import QuerySet, F
 from django.utils import timezone
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     extend_schema,
     extend_schema_view,
+    OpenApiParameter,
     OpenApiResponse,
     OpenApiExample,
 )
@@ -18,22 +20,60 @@ from borrowings.serializers import BorrowingSerializer, BorrowingCreateSerialize
 
 
 @extend_schema_view(
+    list=extend_schema(
+        summary="List borrowings",
+        description=(
+            "List borrowings. Regular users see only their own borrowings. "
+            "Administrators see every borrowing and can filter by user_id. "
+            "Use is_active to keep only borrowings that are not returned yet, "
+            "or only borrowings that already have an actual return date."
+        ),
+        parameters=[
+            OpenApiParameter(
+                name="is_active",
+                type=OpenApiTypes.BOOL,
+                location=OpenApiParameter.QUERY,
+                required=False,
+                description=(
+                    "When true, return borrowings that have not been returned yet. "
+                    "When false, return only borrowings that already have "
+                    "an actual return date."
+                ),
+            ),
+            OpenApiParameter(
+                name="user_id",
+                type=OpenApiTypes.INT,
+                location=OpenApiParameter.QUERY,
+                required=False,
+                description=(
+                    "Filter borrowings by user id. Applied for administrators only."
+                ),
+            ),
+        ],
+        responses={
+            200: BorrowingSerializer(many=True),
+            400: OpenApiResponse(description="Invalid filter value."),
+            401: OpenApiResponse(
+                description="Authentication credentials were not provided.",
+            ),
+        },
+    ),
     create=extend_schema(
         summary="Create a borrowing",
         description=(
-                "Create a borrowing for the authenticated user. "
-                "The book must be available in stock. "
-                "The expected return date cannot be in the past. "
-                "Upon successful creation, the book inventory "
-                "is decreased by one."
+            "Create a borrowing for the authenticated user. "
+            "The book must be available in stock. "
+            "The expected return date cannot be in the past. "
+            "Upon successful creation, the book inventory "
+            "is decreased by one."
         ),
         request=BorrowingCreateSerializer,
         responses={
             201: BorrowingSerializer,
             400: OpenApiResponse(
                 description=(
-                        "Invalid book ID, unavailable book, "
-                        "or invalid expected return date."
+                    "Invalid book ID, unavailable book, "
+                    "or invalid expected return date."
                 ),
                 examples=[
                     OpenApiExample(
@@ -73,12 +113,12 @@ from borrowings.serializers import BorrowingSerializer, BorrowingCreateSerialize
     return_borrowing=extend_schema(
         summary="Return a borrowing",
         description=(
-                "Return a previously borrowed book. "
-                "Regular users can return only their own borrowings, "
-                "while administrators can return any borrowing. "
-                "Upon successful return, the actual return date is set "
-                "to the current date and the book inventory is increased by one. "
-                "A borrowing cannot be returned twice."
+            "Return a previously borrowed book. "
+            "Regular users can return only their own borrowings, "
+            "while administrators can return any borrowing. "
+            "Upon successful return, the actual return date is set "
+            "to the current date and the book inventory is increased by one. "
+            "A borrowing cannot be returned twice."
         ),
         request=None,
         responses={
@@ -112,9 +152,28 @@ class BorrowingViewSet(
 
     def get_queryset(self) -> QuerySet:
         queryset = super().get_queryset()
+        user = self.request.user
 
-        if not self.request.user.is_staff:
-            queryset = queryset.filter(user=self.request.user)
+        if user.is_staff:
+            user_id = self.request.query_params.get("user_id")
+            if user_id:
+                try:
+                    user_id = int(user_id)
+                except ValueError:
+                    raise ValidationError({"user_id": "A valid integer is required."})
+                queryset = queryset.filter(user_id=user_id)
+        else:
+            queryset = queryset.filter(user=user)
+
+        is_active = self.request.query_params.get("is_active")
+        if is_active not in (None, ""):
+            normalized = is_active.lower()
+            if normalized in ("true", "1"):
+                queryset = queryset.filter(actual_return_date__isnull=True)
+            elif normalized in ("false", "0"):
+                queryset = queryset.filter(actual_return_date__isnull=False)
+            else:
+                raise ValidationError({"is_active": "Must be a boolean."})
 
         return queryset
 
@@ -123,14 +182,6 @@ class BorrowingViewSet(
             return BorrowingCreateSerializer
 
         return BorrowingSerializer
-
-    def perform_destroy(self, instance):
-        try:
-            instance.delete()
-        except ProtectedError:
-            raise ValidationError({
-                "detail": "Cannot delete a book with existing borrowings."
-            })
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
